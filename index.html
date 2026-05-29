@@ -55,6 +55,14 @@
       padding: 14px 0 20px;
     }
 
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
     .brand h1 {
       margin: 0;
       font-size: clamp(1.8rem, 3vw, 3rem);
@@ -308,6 +316,13 @@
 
     .log-head p { margin: 0; color: var(--muted); }
 
+    .action-status {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: .86rem;
+      min-height: 1.2em;
+    }
+
     .file-input { display: none; }
 
     @media (max-width: 900px) {
@@ -316,6 +331,7 @@
       .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .manual-log { grid-template-columns: 1fr; }
       .topbar { align-items: flex-start; flex-direction: column; }
+      .top-actions { justify-content: flex-start; width: 100%; }
     }
 
     @media (max-width: 520px) {
@@ -333,9 +349,12 @@
         <h1>Matchobservation</h1>
         <p>Logga händelser med matchtid, observatör och kontext.</p>
       </div>
-      <div class="status-pill" aria-live="polite">
-        <span class="dot" id="runDot"></span>
-        <span id="sessionStatus">Ingen aktiv match</span>
+      <div class="top-actions">
+        <button class="secondary" type="button" id="newMatch">Ny match</button>
+        <div class="status-pill" aria-live="polite">
+          <span class="dot" id="runDot"></span>
+          <span id="sessionStatus">Ingen aktiv match</span>
+        </div>
       </div>
     </header>
 
@@ -343,20 +362,20 @@
       <aside class="panel">
         <h2>Matchdata</h2>
         <form id="matchForm" class="form-grid">
+          <div class="field">
+            <label for="observer">Observatör</label>
+            <input id="observer" name="observer" required placeholder="Ditt namn">
+          </div>
+
           <div class="two-col">
             <div class="field">
               <label for="homeTeam">Hemmalag</label>
-              <input id="homeTeam" name="homeTeam" placeholder="Hemmalag">
+              <input id="homeTeam" name="homeTeam" required placeholder="Hemmalag">
             </div>
             <div class="field">
               <label for="awayTeam">Bortalag</label>
-              <input id="awayTeam" name="awayTeam" placeholder="Bortalag">
+              <input id="awayTeam" name="awayTeam" required placeholder="Bortalag">
             </div>
-          </div>
-
-          <div class="field">
-            <label for="matchName">Matchbenämning</label>
-            <input id="matchName" name="matchName" placeholder="Skapas från lagen om tomt">
           </div>
 
           <div class="two-col">
@@ -365,8 +384,8 @@
               <input id="matchDate" name="matchDate" type="date">
             </div>
             <div class="field">
-              <label for="competition">Serie/cup</label>
-              <input id="competition" name="competition" placeholder="Ex. Träningsmatch">
+              <label for="competition">Matchtyp/sammanhang</label>
+              <input id="competition" name="competition" placeholder="Ex. serie, cup, träningsmatch">
             </div>
           </div>
 
@@ -374,10 +393,6 @@
             <div class="field">
               <label for="venue">Plats</label>
               <input id="venue" name="venue" placeholder="Arena/plan">
-            </div>
-            <div class="field">
-              <label for="observer">Observatör</label>
-              <input id="observer" name="observer" required placeholder="Ditt namn">
             </div>
           </div>
 
@@ -393,7 +408,6 @@
 
           <div class="actions">
             <button class="primary" type="submit" id="saveMatch">Starta match</button>
-            <button class="secondary" type="button" id="newMatch">Ny match</button>
           </div>
         </form>
       </aside>
@@ -461,6 +475,7 @@
               <button class="secondary" type="button" id="shareJson">Skicka</button>
             </div>
           </div>
+          <p class="action-status" id="shareStatus" aria-live="polite"></p>
           <div class="log-list" id="logList"></div>
         </div>
       </section>
@@ -565,7 +580,8 @@
       newMatch: document.querySelector("#newMatch"),
       undoLast: document.querySelector("#undoLast"),
       downloadJson: document.querySelector("#downloadJson"),
-      shareJson: document.querySelector("#shareJson")
+      shareJson: document.querySelector("#shareJson"),
+      shareStatus: document.querySelector("#shareStatus")
     };
 
     function pad(value) {
@@ -595,10 +611,7 @@
     function getMatchFromForm() {
       const data = new FormData(els.form);
       const match = Object.fromEntries(data.entries());
-      if (!match.matchName && (match.homeTeam || match.awayTeam)) {
-        match.matchName = [match.homeTeam || "Hemmalag", match.awayTeam || "Bortalag"].join(" - ");
-        els.form.elements.matchName.value = match.matchName;
-      }
+      match.matchName = [match.homeTeam || "Hemmalag", match.awayTeam || "Bortalag"].join(" - ");
       if (!match.matchCode) {
         match.matchCode = makeId();
         els.form.elements.matchCode.value = match.matchCode;
@@ -724,12 +737,8 @@
 
     function ensureMatch() {
       state.match = getMatchFromForm();
-      if ((!state.match.matchName && (!state.match.homeTeam || !state.match.awayTeam)) || !state.match.observer) {
-        if (!state.match.matchName && (!state.match.homeTeam || !state.match.awayTeam)) {
-          els.form.elements.matchName.required = true;
-        }
+      if (!state.match.homeTeam || !state.match.awayTeam || !state.match.observer) {
         els.form.reportValidity();
-        els.form.elements.matchName.required = false;
         return false;
       }
       return true;
@@ -783,6 +792,14 @@
 
     function exportJsonContent() {
       return JSON.stringify(exportPayload(), null, 2);
+    }
+
+    function setShareStatus(message) {
+      els.shareStatus.textContent = message;
+      if (!message) return;
+      window.setTimeout(() => {
+        if (els.shareStatus.textContent === message) els.shareStatus.textContent = "";
+      }, 6000);
     }
 
     function exportPayload() {
@@ -890,17 +907,38 @@
 
     els.shareJson.addEventListener("click", async () => {
       const filename = exportFilename();
-      const file = new File([exportJsonContent()], filename, { type: "application/json" });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({
-          title: "Matchobservation",
-          text: "Matchobservation som JSON-fil.",
-          files: [file]
-        });
-        return;
+      const content = exportJsonContent();
+      const file = new File([content], filename, { type: "application/json" });
+
+      try {
+        if (navigator.canShare?.({ files: [file] })) {
+          await navigator.share({
+            title: "Matchobservation",
+            text: "Matchobservation som JSON-fil.",
+            files: [file]
+          });
+          setShareStatus("Delningsdialog öppnad.");
+          return;
+        }
+
+        if (navigator.share) {
+          await navigator.share({
+            title: "Matchobservation",
+            text: `Matchobservation sparad som ${filename}. Om appen inte kan ta emot fil, använd Ladda ner.`
+          });
+          setShareStatus("Delningsdialog öppnad utan fil. Använd Ladda ner om filen inte följde med.");
+          return;
+        }
+      } catch (error) {
+        if (error.name === "AbortError") {
+          setShareStatus("Delning avbröts.");
+          return;
+        }
+        console.warn("Share failed", error);
       }
-      download(filename, exportJsonContent(), "application/json;charset=utf-8");
-      alert("Delning stöds inte i den här webbläsaren. Filen laddades ner i stället.");
+
+      download(filename, content, "application/json;charset=utf-8");
+      setShareStatus("Skicka stöds inte här. Filen laddades ner i stället.");
     });
 
     timer = setInterval(tick, 1000);
