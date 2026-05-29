@@ -235,49 +235,67 @@
     }
 
     .obs-button:hover { border-color: var(--accent); box-shadow: 0 6px 16px rgba(15, 107, 99, .12); }
+    .obs-button.flash {
+      animation: buttonFlash .28s ease-out;
+      border-color: var(--accent);
+    }
     .obs-button strong { font-size: .98rem; }
     .obs-button span { color: var(--muted); font-size: .82rem; font-weight: 600; }
 
+    @keyframes buttonFlash {
+      0% { transform: scale(.98); background: #d9f0e8; }
+      100% { transform: scale(1); background: #fff; }
+    }
+
     .manual-log {
       display: grid;
-      grid-template-columns: 1fr 1fr auto;
+      grid-template-columns: 1fr 1fr auto auto;
       gap: 10px;
       margin-top: 14px;
       align-items: end;
     }
 
-    .table-wrap {
-      overflow: auto;
+    .log-list {
+      display: grid;
+      gap: 8px;
       border: 1px solid var(--line);
       border-radius: 8px;
+      background: #f9faf8;
+      padding: 8px;
+    }
+
+    .log-item {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 8px 12px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
       background: #fff;
-      max-height: 430px;
     }
 
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 760px;
+    .log-time {
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-dark);
     }
 
-    th, td {
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--line);
-      text-align: left;
-      vertical-align: top;
+    .log-main {
+      min-width: 0;
     }
 
-    th {
-      position: sticky;
-      top: 0;
-      background: #f4f6f2;
-      color: #3b464f;
+    .log-main strong {
+      display: block;
+      overflow-wrap: anywhere;
+    }
+
+    .log-meta {
+      margin-top: 3px;
+      color: var(--muted);
       font-size: .82rem;
-      text-transform: uppercase;
-      letter-spacing: .04em;
+      overflow-wrap: anywhere;
     }
 
-    td { font-size: .92rem; }
     .empty { color: var(--muted); padding: 18px; }
 
     .log-head {
@@ -327,17 +345,6 @@
         <form id="matchForm" class="form-grid">
           <div class="two-col">
             <div class="field">
-              <label for="matchCode">Match-id</label>
-              <input id="matchCode" name="matchCode" placeholder="Valfritt id">
-            </div>
-            <div class="field">
-              <label for="matchName">Matchbenämning</label>
-              <input id="matchName" name="matchName" placeholder="Skapas från lagen om tomt">
-            </div>
-          </div>
-
-          <div class="two-col">
-            <div class="field">
               <label for="homeTeam">Hemmalag</label>
               <input id="homeTeam" name="homeTeam" placeholder="Hemmalag">
             </div>
@@ -345,6 +352,11 @@
               <label for="awayTeam">Bortalag</label>
               <input id="awayTeam" name="awayTeam" placeholder="Bortalag">
             </div>
+          </div>
+
+          <div class="field">
+            <label for="matchName">Matchbenämning</label>
+            <input id="matchName" name="matchName" placeholder="Skapas från lagen om tomt">
           </div>
 
           <div class="two-col">
@@ -374,6 +386,11 @@
             <textarea id="focusArea" name="focusArea" placeholder="Ex. presspel, omställningar, passningsval"></textarea>
           </div>
 
+          <div class="field">
+            <label for="matchCode">Match-id</label>
+            <input id="matchCode" name="matchCode" readonly placeholder="Skapas automatiskt">
+          </div>
+
           <div class="actions">
             <button class="primary" type="submit" id="saveMatch">Starta match</button>
             <button class="secondary" type="button" id="newMatch">Ny match</button>
@@ -396,7 +413,6 @@
             <div class="actions">
               <button class="primary" type="button" id="toggleClock">Starta klocka</button>
               <button class="secondary" type="button" id="resetClock">Nollställ tid</button>
-              <button class="secondary" type="button" id="undoLast">Ångra senaste</button>
             </div>
           </div>
         </div>
@@ -430,6 +446,7 @@
               <input id="customNote" placeholder="Valfri kommentar">
             </div>
             <button class="primary" type="button" id="addCustom">Logga</button>
+            <button class="secondary" type="button" id="undoLast">Ta bort senaste observation</button>
           </div>
         </div>
 
@@ -440,14 +457,11 @@
               <p id="logSummary">0 observationer</p>
             </div>
             <div class="actions">
-              <button class="secondary" type="button" id="exportJson">JSON</button>
-              <button class="secondary" type="button" id="exportCsv">CSV</button>
-              <button class="secondary" type="button" id="importButton">Importera</button>
-              <button class="danger" type="button" id="clearLog">Rensa</button>
-              <input class="file-input" id="importFile" type="file" accept="application/json,.json">
+              <button class="secondary" type="button" id="downloadJson">Ladda ner</button>
+              <button class="secondary" type="button" id="shareJson">Skicka</button>
             </div>
           </div>
-          <div class="table-wrap" id="tableWrap"></div>
+          <div class="log-list" id="logList"></div>
         </div>
       </section>
     </div>
@@ -461,11 +475,11 @@
         name: "Progression i speluppbyggnad/omställning",
         description: "Registrera om bollens förflyttning passerar motståndarens lagdelar eller bevarar innehav.",
         buttons: [
-          { type: "Spelar igenom", group: "Progression", context: "Genom lagdel" },
-          { type: "Spelar runt", group: "Progression", context: "Runt lagdel" },
-          { type: "Spelar över", group: "Progression", context: "Över lagdel" },
-          { type: "Vänder hemåt", group: "Bevarar innehav", context: "Bakåt i banan" },
-          { type: "Spelar bort från laget", group: "Avslutar innehav", context: "Okontrollerad boll framåt/bort" },
+          { type: "Igenom", group: "Progression", context: "Genom lagdel" },
+          { type: "Runt", group: "Progression", context: "Runt lagdel" },
+          { type: "Över", group: "Progression", context: "Över lagdel" },
+          { type: "Hemåt", group: "Bevarar innehav", context: "Bakåt i banan" },
+          { type: "Bort", group: "Avslutar innehav", context: "Okontrollerad boll framåt/bort" },
           { type: "Kort/sidled", group: "Ingen direkt progression", context: "Samma lagdelsrelation" }
         ]
       },
@@ -474,14 +488,14 @@
         name: "Röda/gröna passningar: lätt/svår",
         description: "Registrera passningsval efter scanning och beslut: grön är en lättare boll för att behålla innehav, röd är en svårare boll in i ytor där motståndaren försvarar tätare.",
         buttons: [
-          { type: "Grön passning", group: "Egen tredjedel", context: "Lättare boll/bevarar innehav" },
-          { type: "Röd passning", group: "Egen tredjedel", context: "Svårare boll mot försvarad yta" },
-          { type: "Grön passning", group: "Mittre tredjedel", context: "Lättare boll/bevarar innehav" },
-          { type: "Röd passning", group: "Mittre tredjedel", context: "Svårare boll mot försvarad yta" },
-          { type: "Grön passning", group: "Sista tredjedel", context: "Lättare boll/bevarar innehav" },
-          { type: "Röd passning", group: "Sista tredjedel", context: "Svårare boll mot försvarad yta" },
-          { type: "Förutbestämt mönster", group: "Ej röd/grön", context: "Beslut före scanning" },
-          { type: "Chansboll 50/50", group: "Ej röd/grön", context: "Boll till yta/duell" }
+          { type: "Grön", group: "Egen tredjedel", context: "Lättare boll/bevarar innehav" },
+          { type: "Röd", group: "Egen tredjedel", context: "Svårare boll mot försvarad yta" },
+          { type: "Grön", group: "Mittre tredjedel", context: "Lättare boll/bevarar innehav" },
+          { type: "Röd", group: "Mittre tredjedel", context: "Svårare boll mot försvarad yta" },
+          { type: "Grön", group: "Sista tredjedel", context: "Lättare boll/bevarar innehav" },
+          { type: "Röd", group: "Sista tredjedel", context: "Svårare boll mot försvarad yta" },
+          { type: "Mönster", group: "Ej röd/grön", context: "Förutbestämt beslut före scanning" },
+          { type: "Chansboll", group: "Ej röd/grön", context: "50/50 boll till yta/duell" }
         ]
       },
       {
@@ -490,13 +504,13 @@
         description: "Registrera spelarens korridor och djupled i fas med bollinnehav respektive utan bollinnehav.",
         buttons: [
           { type: "Breddar", group: "Med boll", context: "Ytterkorridor" },
-          { type: "Söker halvyta", group: "Med boll", context: "Halvkorridor" },
-          { type: "Hotar bakom", group: "Med boll", context: "Djupled framåt" },
+          { type: "Halvyta", group: "Med boll", context: "Halvkorridor" },
+          { type: "Bakom", group: "Med boll", context: "Djupled framåt" },
           { type: "Möter", group: "Med boll", context: "Djupled hemåt" },
-          { type: "Stänger korridor", group: "Utan boll", context: "Försvar bredd" },
-          { type: "Faller hem", group: "Utan boll", context: "Djupled hemåt" },
-          { type: "Pressar framåt", group: "Utan boll", context: "Djupled framåt" },
-          { type: "Avstånd till markering ökar", group: "Utan boll", context: "Markeringsrelation" }
+          { type: "Stänger", group: "Utan boll", context: "Korridor/bredd" },
+          { type: "Faller", group: "Utan boll", context: "Djupled hemåt" },
+          { type: "Pressar", group: "Utan boll", context: "Djupled framåt" },
+          { type: "Släpper", group: "Utan boll", context: "Avstånd till markering ökar" }
         ]
       },
       {
@@ -507,15 +521,15 @@
           { type: "Skott", group: "Anfall" },
           { type: "Målchans", group: "Anfall" },
           { type: "Mål", group: "Resultat" },
-          { type: "Passningsfel", group: "Speluppbyggnad" },
-          { type: "Bollvinst", group: "Försvar" },
-          { type: "Bolltapp", group: "Speluppbyggnad" },
-          { type: "Press lyckas", group: "Försvar" },
-          { type: "Press bryts", group: "Försvar" },
+          { type: "Felpass", group: "Speluppbyggnad" },
+          { type: "Vinst", group: "Försvar", context: "Bollvinst" },
+          { type: "Tapp", group: "Speluppbyggnad", context: "Bolltapp" },
+          { type: "Press", group: "Försvar", context: "Pressaktion" },
+          { type: "Pressbrott", group: "Försvar", context: "Press bryts" },
           { type: "Omställning", group: "Transition" },
-          { type: "Fast situation", group: "Spelmoment" },
+          { type: "Fast", group: "Spelmoment", context: "Fast situation" },
           { type: "Kommunikation", group: "Beteende" },
-          { type: "Coachnotis", group: "Notering" }
+          { type: "Notis", group: "Notering", context: "Coachnotis" }
         ]
       }
     ];
@@ -541,7 +555,7 @@
       templateDescription: document.querySelector("#templateDescription"),
       observedPlayer: document.querySelector("#observedPlayer"),
       quickGrid: document.querySelector("#quickGrid"),
-      tableWrap: document.querySelector("#tableWrap"),
+      logList: document.querySelector("#logList"),
       logSummary: document.querySelector("#logSummary"),
       runDot: document.querySelector("#runDot"),
       sessionStatus: document.querySelector("#sessionStatus"),
@@ -550,11 +564,8 @@
       addCustom: document.querySelector("#addCustom"),
       newMatch: document.querySelector("#newMatch"),
       undoLast: document.querySelector("#undoLast"),
-      clearLog: document.querySelector("#clearLog"),
-      exportJson: document.querySelector("#exportJson"),
-      exportCsv: document.querySelector("#exportCsv"),
-      importButton: document.querySelector("#importButton"),
-      importFile: document.querySelector("#importFile")
+      downloadJson: document.querySelector("#downloadJson"),
+      shareJson: document.querySelector("#shareJson")
     };
 
     function pad(value) {
@@ -571,6 +582,16 @@
       return new Date().toISOString();
     }
 
+    function makeId(prefix = "match") {
+      const stamp = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
+      const randomPart = crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
+      return `${prefix}-${stamp}-${randomPart}`;
+    }
+
+    function safeFilenamePart(value) {
+      return String(value || "match").trim().replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "match";
+    }
+
     function getMatchFromForm() {
       const data = new FormData(els.form);
       const match = Object.fromEntries(data.entries());
@@ -579,11 +600,8 @@
         els.form.elements.matchName.value = match.matchName;
       }
       if (!match.matchCode) {
-        match.matchCode = [
-          match.matchDate,
-          match.homeTeam,
-          match.awayTeam
-        ].filter(Boolean).join("|");
+        match.matchCode = makeId();
+        els.form.elements.matchCode.value = match.matchCode;
       }
       return match;
     }
@@ -636,7 +654,13 @@
         button.type = "button";
         button.className = "obs-button";
         button.innerHTML = `<strong>${item.type}</strong><span>${item.group}${item.context ? " · " + item.context : ""}</span>`;
-        button.addEventListener("click", () => addObservation(item));
+        button.addEventListener("click", () => {
+          button.classList.remove("flash");
+          void button.offsetWidth;
+          button.classList.add("flash");
+          if (navigator.vibrate) navigator.vibrate(25);
+          window.setTimeout(() => addObservation(item), 90);
+        });
         els.quickGrid.appendChild(button);
       });
     }
@@ -654,48 +678,31 @@
     }
 
     function renderLog() {
-      els.logSummary.textContent = `${state.observations.length} observationer`;
+      const shownCount = Math.min(state.observations.length, 8);
+      els.logSummary.textContent = state.observations.length
+        ? `${state.observations.length} observationer, visar senaste ${shownCount}`
+        : "0 observationer";
       if (!state.observations.length) {
-        els.tableWrap.innerHTML = `<div class="empty">Inga observationer loggade ännu.</div>`;
+        els.logList.innerHTML = `<div class="empty">Inga observationer loggade ännu.</div>`;
         return;
       }
 
-      const rows = state.observations.map((obs, index) => `
-        <tr>
-          <td>${state.observations.length - index}</td>
-          <td>${obs.matchClock}</td>
-          <td>${obs.periodLabel}</td>
-          <td>${escapeHtml(obs.templateName || "")}</td>
-          <td>${escapeHtml(obs.type)}</td>
-          <td>${escapeHtml(obs.group || "")}</td>
-          <td>${escapeHtml(obs.context || "")}</td>
-          <td>${escapeHtml(obs.observer || "")}</td>
-          <td>${escapeHtml(obs.observedPlayer || "")}</td>
-          <td>${escapeHtml(obs.note || "")}</td>
-          <td>${new Date(obs.createdAt).toLocaleString("sv-SE")}</td>
-        </tr>
+      const rows = state.observations.slice(0, 8).map(obs => `
+        <article class="log-item">
+          <div class="log-time">${obs.matchClock}</div>
+          <div class="log-main">
+            <strong>${escapeHtml(obs.type)}</strong>
+            <div class="log-meta">
+              ${escapeHtml(obs.periodLabel)}
+              ${obs.group ? " · " + escapeHtml(obs.group) : ""}
+              ${obs.context ? " · " + escapeHtml(obs.context) : ""}
+              ${obs.observedPlayer ? " · Spelare " + escapeHtml(obs.observedPlayer) : ""}
+            </div>
+          </div>
+        </article>
       `).join("");
 
-      els.tableWrap.innerHTML = `
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Matchtid</th>
-              <th>Period</th>
-              <th>Mall</th>
-              <th>Observation</th>
-              <th>Grupp</th>
-              <th>Kontext</th>
-              <th>Observatör</th>
-              <th>Följd spelare</th>
-              <th>Anteckning</th>
-              <th>Loggad</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
-      `;
+      els.logList.innerHTML = rows;
     }
 
     function renderAll() {
@@ -768,6 +775,16 @@
       URL.revokeObjectURL(url);
     }
 
+    function exportFilename() {
+      const matchId = safeFilenamePart(state.match.matchCode || getMatchFromForm().matchCode);
+      const stamp = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
+      return `matchobs-${matchId}-${stamp}.json`;
+    }
+
+    function exportJsonContent() {
+      return JSON.stringify(exportPayload(), null, 2);
+    }
+
     function exportPayload() {
       state.match = getMatchFromForm();
       return {
@@ -777,33 +794,6 @@
         observedPlayer: state.observedPlayer,
         observations: state.observations
       };
-    }
-
-    function toCsvValue(value) {
-      return '"' + String(value ?? "").replace(/"/g, '""') + '"';
-    }
-
-    function exportCsv() {
-      const headers = ["matchId", "match", "date", "observer", "observedPlayer", "period", "matchClock", "template", "type", "group", "context", "note", "createdAt"];
-      const lines = [headers.join(",")];
-      state.observations.slice().reverse().forEach(obs => {
-        lines.push([
-          obs.matchCode || obs.match?.matchCode,
-          obs.matchName,
-          obs.match?.matchDate,
-          obs.observer,
-          obs.observedPlayer || obs.match?.observedPlayer,
-          obs.periodLabel,
-          obs.matchClock,
-          obs.templateName,
-          obs.type,
-          obs.group,
-          obs.context,
-          obs.note,
-          obs.createdAt
-        ].map(toCsvValue).join(","));
-      });
-      download("matchobservationer.csv", lines.join("\n"), "text/csv;charset=utf-8");
     }
 
     let timer = null;
@@ -872,16 +862,9 @@
       renderAll();
     });
 
-    els.clearLog.addEventListener("click", () => {
-      if (!state.observations.length) return;
-      if (confirm("Rensa alla observationer för den här matchen?")) {
-        state.observations = [];
-        renderAll();
-      }
-    });
-
     els.newMatch.addEventListener("click", () => {
       if (state.observations.length && !confirm("Starta ny match och töm aktuell logg?")) return;
+      const observer = els.form.elements.observer.value;
       els.form.reset();
       Object.assign(state, {
         match: {},
@@ -895,31 +878,29 @@
       });
       const today = new Date().toISOString().slice(0, 10);
       els.form.elements.matchDate.value = today;
+      els.form.elements.observer.value = observer;
+      els.form.elements.matchCode.value = makeId();
+      state.match = getMatchFromForm();
       renderAll();
     });
 
-    els.exportJson.addEventListener("click", () => {
-      const content = JSON.stringify(exportPayload(), null, 2);
-      download("matchobservationer.json", content, "application/json;charset=utf-8");
+    els.downloadJson.addEventListener("click", () => {
+      download(exportFilename(), exportJsonContent(), "application/json;charset=utf-8");
     });
 
-    els.exportCsv.addEventListener("click", exportCsv);
-
-    els.importButton.addEventListener("click", () => els.importFile.click());
-
-    els.importFile.addEventListener("change", async event => {
-      const [file] = event.target.files;
-      if (!file) return;
-      const imported = JSON.parse(await file.text());
-      state.match = imported.match || {};
-      state.observations = imported.observations || [];
-      state.selectedTemplate = imported.selectedTemplate || state.selectedTemplate || "progression";
-      state.observedPlayer = imported.observedPlayer || state.match.observedPlayer || "";
-      state.running = false;
-      state.startedAt = null;
-      applyMatchToForm(state.match);
-      renderAll();
-      event.target.value = "";
+    els.shareJson.addEventListener("click", async () => {
+      const filename = exportFilename();
+      const file = new File([exportJsonContent()], filename, { type: "application/json" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({
+          title: "Matchobservation",
+          text: "Matchobservation som JSON-fil.",
+          files: [file]
+        });
+        return;
+      }
+      download(filename, exportJsonContent(), "application/json;charset=utf-8");
+      alert("Delning stöds inte i den här webbläsaren. Filen laddades ner i stället.");
     });
 
     timer = setInterval(tick, 1000);
@@ -932,6 +913,10 @@
     if (!els.form.elements.matchDate.value) {
       els.form.elements.matchDate.value = new Date().toISOString().slice(0, 10);
     }
+    if (!els.form.elements.matchCode.value) {
+      els.form.elements.matchCode.value = makeId();
+    }
+    state.match = { ...state.match, matchCode: els.form.elements.matchCode.value };
     renderAll();
   </script>
 </body>
